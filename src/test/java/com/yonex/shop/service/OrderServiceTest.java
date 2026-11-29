@@ -207,4 +207,64 @@ class OrderServiceTest {
 
         verify(inventoryRepository, never()).restoreStock(anyLong(), anyInt());
     }
+
+    @Test
+    @DisplayName("Đặt hàng theo danh sách sản phẩm đã chọn: Chỉ tạo đơn và xóa sản phẩm đã chọn khỏi giỏ")
+    void testCreateOrderFromCart_SelectedItemsOnly_RemovesOnlySelectedFromCart() {
+        Product secondProduct = Product.builder()
+                .productId(101L)
+                .name("Áo Cầu Lông Yonex 10505")
+                .sku("YNX-10505")
+                .price(new BigDecimal("750000.00"))
+                .isActive(true)
+                .build();
+        ProductVariant secondVariant = ProductVariant.builder()
+                .variantId(201L)
+                .product(secondProduct)
+                .variantName("Size M")
+                .sku("YNX-10505-M")
+                .priceAdjustment(BigDecimal.ZERO)
+                .isActive(true)
+                .build();
+        CartItem secondCartItem = CartItem.builder()
+                .cartItemId(51L)
+                .cart(sampleCart)
+                .variant(secondVariant)
+                .quantity(1)
+                .build();
+        sampleCart.getItems().add(secondCartItem);
+
+        CheckoutRequest request = CheckoutRequest.builder()
+                .selectedItemIds(List.of(51L))
+                .recipientName("Nguyễn Văn Khách")
+                .recipientPhone("0987654321")
+                .shippingAddress("Số 123 Cầu Giấy, Hà Nội")
+                .build();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(sampleUser));
+        when(cartRepository.findByUser_UserId(1L)).thenReturn(Optional.of(sampleCart));
+        when(productVariantRepository.findById(201L)).thenReturn(Optional.of(secondVariant));
+        when(inventoryRepository.deductStockConditional(eq(201L), eq(1))).thenReturn(1);
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order o = invocation.getArgument(0);
+            o.setOrderId(1000L);
+            return o;
+        });
+
+        Order createdOrder = orderService.createOrderFromCart(1L, request);
+
+        assertNotNull(createdOrder);
+        assertEquals(new BigDecimal("750000.00"), createdOrder.getSubtotal());
+        assertEquals(new BigDecimal("30000.00"), createdOrder.getShippingFee());
+        assertEquals(new BigDecimal("780000.00"), createdOrder.getTotalAmount());
+
+        assertEquals(1, sampleCart.getItems().size());
+        assertEquals(50L, sampleCart.getItems().get(0).getCartItemId());
+        verify(cartItemRepository, times(1)).deleteAll(argThat(items -> {
+            List<CartItem> list = new ArrayList<>();
+            items.forEach(list::add);
+            return list.size() == 1 && list.get(0).getCartItemId().equals(51L);
+        }));
+        verify(cartItemRepository, never()).deleteByCart(any());
+    }
 }

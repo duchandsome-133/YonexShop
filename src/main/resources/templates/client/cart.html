@@ -24,6 +24,9 @@
                             <table class="table table-hover align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
+                                        <th class="text-center" style="width: 44px;">
+                                            <input type="checkbox" class="form-check-input" id="selectAllCartItems" title="Chọn tất cả" checked>
+                                        </th>
                                         <th style="min-width: 250px;">Sản phẩm</th>
                                         <th class="text-center" style="width: 140px;">Đơn giá</th>
                                         <th class="text-center" style="width: 150px;">Số lượng</th>
@@ -33,6 +36,12 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="item : ${cart.items}">
+                                        <td class="text-center">
+                                            <input type="checkbox" class="form-check-input cart-item-checkbox"
+                                                   th:value="${item.cartItemId}"
+                                                   th:data-line-total="${item.lineTotal}"
+                                                   checked>
+                                        </td>
                                         <td>
                                             <div class="d-flex align-items-center gap-3">
                                                 <img th:src="${item.variant.product.primaryImageUrl}" th:alt="${item.variant.product.name}" 
@@ -94,14 +103,21 @@
                         <h5 class="fw-bold mb-3 text-navy">Tóm Tắt Đơn Hàng</h5>
 
                         <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Sản phẩm đã chọn:</span>
+                            <strong class="text-dark" id="selectedCountText" th:text="${#lists.size(cart.items)} + ' sản phẩm'">0 sản phẩm</strong>
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-2">
                             <span class="text-muted">Tổng tiền hàng:</span>
-                            <strong class="text-dark" th:text="${#numbers.formatDecimal(cart.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
+                            <strong class="text-dark" id="summarySubtotal" th:text="${#numbers.formatDecimal(cart.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
                         </div>
 
                         <div class="d-flex justify-content-between mb-2">
                             <span class="text-muted">Phí vận chuyển dự kiến:</span>
-                            <span class="text-success small fw-semibold" th:if="${cart.totalAmount >= 1000000}">Miễn phí vận chuyển</span>
-                            <span class="text-dark small" th:if="${cart.totalAmount < 1000000}">30.000 đ</span>
+                            <span id="summaryShippingFee">
+                                <span class="text-success small fw-semibold" th:if="${cart.totalAmount >= 1000000}">Miễn phí vận chuyển</span>
+                                <span class="text-dark small" th:if="${cart.totalAmount < 1000000}">30,000 đ</span>
+                            </span>
                         </div>
 
                         <div class="alert alert-info py-2 px-3 small rounded-3 my-3">
@@ -112,16 +128,19 @@
 
                         <div class="d-flex justify-content-between align-items-baseline mb-4">
                             <span class="fw-bold">Tạm tính:</span>
-                            <span class="fs-4 fw-bold text-primary" 
+                            <span class="fs-4 fw-bold text-primary" id="summaryGrandTotal"
                                   th:text="${#numbers.formatDecimal(cart.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">
                                 0 đ
                             </span>
                         </div>
 
                         <div class="d-grid">
-                            <a th:href="@{/checkout}" class="btn btn-yonex-primary btn-lg rounded-1 py-3 text-uppercase">
+                            <button type="button" id="proceedCheckoutBtn" class="btn btn-yonex-primary btn-lg rounded-1 py-3 text-uppercase">
                                 Tiến Hành Thanh Toán COD <i class="bi bi-arrow-right ms-2"></i>
-                            </a>
+                            </button>
+                        </div>
+                        <div id="noSelectionWarning" class="text-danger small text-center mt-2 d-none">
+                            Vui lòng chọn ít nhất 1 sản phẩm để thanh toán.
                         </div>
                     </div>
                 </div>
@@ -140,6 +159,91 @@
             </div>
 
         </div>
+
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function () {
+                const selectAllCheckbox = document.getElementById('selectAllCartItems');
+                const itemCheckboxes = Array.from(document.querySelectorAll('.cart-item-checkbox'));
+                const selectedCountText = document.getElementById('selectedCountText');
+                const summarySubtotal = document.getElementById('summarySubtotal');
+                const summaryShippingFee = document.getElementById('summaryShippingFee');
+                const summaryGrandTotal = document.getElementById('summaryGrandTotal');
+                const proceedCheckoutBtn = document.getElementById('proceedCheckoutBtn');
+                const noSelectionWarning = document.getElementById('noSelectionWarning');
+
+                if (!itemCheckboxes.length) return;
+
+                const FREE_SHIPPING_THRESHOLD = 1000000;
+                const FIXED_SHIPPING_FEE = 30000;
+
+                function formatCurrency(amount) {
+                    return Math.round(amount).toLocaleString('en-US') + ' đ';
+                }
+
+                function updateSummary() {
+                    const checkedItems = itemCheckboxes.filter(cb => cb.checked);
+                    let subtotal = 0;
+                    checkedItems.forEach(cb => {
+                        subtotal += parseFloat(cb.dataset.lineTotal || '0');
+                    });
+
+                    selectedCountText.textContent = checkedItems.length + ' sản phẩm';
+                    summarySubtotal.textContent = formatCurrency(subtotal);
+
+                    let shippingFee = 0;
+                    if (checkedItems.length === 0) {
+                        summaryShippingFee.innerHTML = '<span class="text-muted small">0 đ</span>';
+                    } else if (subtotal >= FREE_SHIPPING_THRESHOLD) {
+                        summaryShippingFee.innerHTML = '<span class="text-success small fw-semibold">Miễn phí vận chuyển</span>';
+                    } else {
+                        shippingFee = FIXED_SHIPPING_FEE;
+                        summaryShippingFee.innerHTML = '<span class="text-dark small">' + formatCurrency(shippingFee) + '</span>';
+                    }
+
+                    summaryGrandTotal.textContent = formatCurrency(subtotal + shippingFee);
+
+                    if (selectAllCheckbox) {
+                        selectAllCheckbox.checked = checkedItems.length === itemCheckboxes.length;
+                        selectAllCheckbox.indeterminate = checkedItems.length > 0 && checkedItems.length < itemCheckboxes.length;
+                    }
+
+                    const hasSelection = checkedItems.length > 0;
+                    proceedCheckoutBtn.disabled = !hasSelection;
+                    noSelectionWarning.classList.toggle('d-none', hasSelection);
+                }
+
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.addEventListener('change', function () {
+                        itemCheckboxes.forEach(cb => {
+                            cb.checked = selectAllCheckbox.checked;
+                        });
+                        updateSummary();
+                    });
+                }
+
+                itemCheckboxes.forEach(cb => {
+                    cb.addEventListener('change', updateSummary);
+                });
+
+                proceedCheckoutBtn.addEventListener('click', function () {
+                    const selectedIds = itemCheckboxes
+                        .filter(cb => cb.checked)
+                        .map(cb => cb.value);
+
+                    if (selectedIds.length === 0) {
+                        noSelectionWarning.classList.remove('d-none');
+                        return;
+                    }
+
+                    const checkoutUrl = /*[[@{/checkout}]]*/ '/checkout';
+                    const params = new URLSearchParams();
+                    selectedIds.forEach(id => params.append('selectedItemIds', id));
+                    window.location.href = checkoutUrl + '?' + params.toString();
+                });
+
+                updateSummary();
+            });
+        </script>
     </div>
 </body>
 </html>

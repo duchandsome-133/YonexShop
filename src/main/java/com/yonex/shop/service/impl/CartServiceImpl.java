@@ -89,6 +89,7 @@ public class CartServiceImpl implements CartService {
         }
 
         if (quantity <= 0) {
+            cart.getItems().removeIf(ci -> ci.getCartItemId().equals(cartItemId));
             cartItemRepository.delete(item);
             return;
         }
@@ -113,6 +114,7 @@ public class CartServiceImpl implements CartService {
             throw new BadRequestException("Không có quyền thao tác trên giỏ hàng này");
         }
 
+        cart.getItems().removeIf(ci -> ci.getCartItemId().equals(cartItemId));
         cartItemRepository.delete(item);
     }
 
@@ -120,6 +122,7 @@ public class CartServiceImpl implements CartService {
     @Transactional
     public void clearCart(Long userId) {
         Cart cart = getOrCreateCart(userId);
+        cart.getItems().clear();
         cartItemRepository.deleteByCart(cart);
     }
 

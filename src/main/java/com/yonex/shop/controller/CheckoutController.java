@@ -4,6 +4,7 @@ import com.yonex.shop.config.CustomUserDetails;
 import com.yonex.shop.dto.CheckoutRequest;
 import com.yonex.shop.entity.Address;
 import com.yonex.shop.entity.Cart;
+import com.yonex.shop.entity.CartItem;
 import com.yonex.shop.entity.Order;
 import com.yonex.shop.exception.BadRequestException;
 import com.yonex.shop.service.CartService;
@@ -36,6 +37,7 @@ public class CheckoutController {
     @GetMapping
     public String checkoutPage(
             @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(value = "selectedItemIds", required = false) List<Long> selectedItemIds,
             Model model
     ) {
         if (userDetails == null) {
@@ -47,13 +49,36 @@ public class CheckoutController {
             return "redirect:/cart";
         }
 
+        List<CartItem> checkoutItems;
+        if (selectedItemIds != null) {
+            if (selectedItemIds.isEmpty()) {
+                return "redirect:/cart";
+            }
+            checkoutItems = cart.getItems().stream()
+                    .filter(item -> selectedItemIds.contains(item.getCartItemId()))
+                    .toList();
+        } else {
+            checkoutItems = cart.getItems();
+        }
+
+        if (checkoutItems.isEmpty()) {
+            return "redirect:/cart";
+        }
+
         List<Address> addresses = userService.getUserAddresses(userDetails.getUserId());
-        BigDecimal subtotal = cart.getTotalAmount();
+        BigDecimal subtotal = checkoutItems.stream()
+                .map(CartItem::getLineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal shippingFee = subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0 ? BigDecimal.ZERO : FIXED_SHIPPING_FEE;
         BigDecimal totalAmount = subtotal.add(shippingFee);
 
+        List<Long> validSelectedIds = checkoutItems.stream()
+                .map(CartItem::getCartItemId)
+                .toList();
+
         if (!model.containsAttribute("checkoutRequest")) {
             CheckoutRequest defaultRequest = new CheckoutRequest();
+            defaultRequest.setSelectedItemIds(validSelectedIds);
             if (!addresses.isEmpty()) {
                 Address defaultAddr = addresses.stream()
                         .filter(Address::isDefault)
@@ -70,6 +95,7 @@ public class CheckoutController {
         }
 
         model.addAttribute("cart", cart);
+        model.addAttribute("checkoutItems", checkoutItems);
         model.addAttribute("addresses", addresses);
         model.addAttribute("subtotal", subtotal);
         model.addAttribute("shippingFee", shippingFee);
@@ -91,7 +117,7 @@ public class CheckoutController {
         }
 
         if (bindingResult.hasErrors()) {
-            return checkoutPage(userDetails, model);
+            return checkoutPage(userDetails, request.getSelectedItemIds(), model);
         }
 
         try {
@@ -99,9 +125,15 @@ public class CheckoutController {
             return "redirect:/checkout/success/" + order.getOrderCode();
         } catch (BadRequestException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            if (request.getSelectedItemIds() != null && !request.getSelectedItemIds().isEmpty()) {
+                redirectAttributes.addAttribute("selectedItemIds", request.getSelectedItemIds());
+            }
             return "redirect:/checkout";
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("errorMessage", "Đã xảy ra lỗi khi tạo đơn hàng. Vui lòng thử lại.");
+            if (request.getSelectedItemIds() != null && !request.getSelectedItemIds().isEmpty()) {
+                redirectAttributes.addAttribute("selectedItemIds", request.getSelectedItemIds());
+            }
             return "redirect:/checkout";
         }
     }

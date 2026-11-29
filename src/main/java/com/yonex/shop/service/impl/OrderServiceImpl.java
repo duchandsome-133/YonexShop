@@ -21,6 +21,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -60,6 +62,19 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Giỏ hàng của bạn không có sản phẩm nào để đặt hàng");
         }
 
+        List<CartItem> itemsToOrder;
+        if (request.getSelectedItemIds() != null && !request.getSelectedItemIds().isEmpty()) {
+            Set<Long> selectedIds = Set.copyOf(request.getSelectedItemIds());
+            itemsToOrder = cartItems.stream()
+                    .filter(ci -> selectedIds.contains(ci.getCartItemId()))
+                    .collect(Collectors.toList());
+            if (itemsToOrder.isEmpty()) {
+                throw new BadRequestException("Không có sản phẩm hợp lệ được chọn để đặt hàng");
+            }
+        } else {
+            itemsToOrder = new ArrayList<>(cartItems);
+        }
+
         // Xác định thông tin giao hàng
         String recipientName = request.getRecipientName();
         String recipientPhone = request.getRecipientPhone();
@@ -83,7 +98,7 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItem> orderItemsToSave = new ArrayList<>();
 
         // Kiểm tra tồn kho & tính toán giá thẩm quyền từ database
-        for (CartItem ci : cartItems) {
+        for (CartItem ci : itemsToOrder) {
             ProductVariant variant = productVariantRepository.findById(ci.getVariant().getVariantId())
                     .orElseThrow(() -> new ResourceNotFoundException("Biến thể không tồn tại"));
 
@@ -168,8 +183,16 @@ public class OrderServiceImpl implements OrderService {
             inventoryTransactionRepository.save(tx);
         }
 
-        // Làm rỗng giỏ hàng sau khi đặt thành công (FR-10)
-        cartItemRepository.deleteByCart(cart);
+        // Xóa các sản phẩm đã đặt khỏi giỏ hàng sau khi đặt thành công (FR-10)
+        Set<Long> orderedItemIds = itemsToOrder.stream()
+                .map(CartItem::getCartItemId)
+                .collect(Collectors.toSet());
+        cart.getItems().removeIf(ci -> orderedItemIds.contains(ci.getCartItemId()));
+        if (cart.getItems().isEmpty()) {
+            cartItemRepository.deleteByCart(cart);
+        } else {
+            cartItemRepository.deleteAll(itemsToOrder);
+        }
 
         log.info("Order created successfully: {} for user: {}", savedOrder.getOrderCode(), user.getEmail());
         return savedOrder;

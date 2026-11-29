@@ -8,6 +8,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -15,6 +17,8 @@ import lombok.NoArgsConstructor;
 public class CheckoutRequest {
 
     private Long selectedAddressId;
+
+    private List<Long> selectedItemIds;
 
     @NotBlank(message = "Tên người nhận không được để trống")
     @Size(max = 150)
