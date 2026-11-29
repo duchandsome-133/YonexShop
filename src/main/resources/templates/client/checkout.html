@@ -150,17 +150,16 @@
                 </div>
             </form>
 
-        </div>
-
-        <script>
-            function fillAddress(radio) {
-                if (radio.checked) {
-                    document.getElementById('recipientName').value = radio.dataset.name;
-                    document.getElementById('recipientPhone').value = radio.dataset.phone;
-                    document.getElementById('shippingAddress').value = radio.dataset.address;
+            <script>
+                function fillAddress(radio) {
+                    if (radio.checked) {
+                        document.getElementById('recipientName').value = radio.dataset.name;
+                        document.getElementById('recipientPhone').value = radio.dataset.phone;
+                        document.getElementById('shippingAddress').value = radio.dataset.address;
+                    }
                 }
-            }
-        </script>
+            </script>
+        </div>
     </div>
 </body>
 </html>
