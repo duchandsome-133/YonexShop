@@ -18,5 +18,5 @@ public interface ProductService {
     Product createProduct(ProductRequest request, List<MultipartFile> imageFiles);
     Product updateProduct(Long id, ProductRequest request, List<MultipartFile> imageFiles);
     void toggleProductStatus(Long id);
-    void deleteProduct(Long id);
+    boolean deleteProduct(Long id);
 }

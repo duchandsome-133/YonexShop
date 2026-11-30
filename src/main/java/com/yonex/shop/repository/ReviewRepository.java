@@ -27,4 +27,6 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Double getAverageRatingForProduct(@Param("product") Product product);
 
     long countByProductAndIsVisibleTrue(Product product);
+
+    void deleteByProduct(Product product);
 }

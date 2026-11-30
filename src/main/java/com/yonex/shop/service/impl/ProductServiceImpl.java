@@ -37,6 +37,10 @@ public class ProductServiceImpl implements ProductService {
     private final ProductImageRepository productImageRepository;
     private final ProductVariantRepository productVariantRepository;
     private final InventoryRepository inventoryRepository;
+    private final InventoryTransactionRepository inventoryTransactionRepository;
+    private final CartItemRepository cartItemRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final ReviewRepository reviewRepository;
 
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
@@ -196,26 +200,64 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public void deleteProduct(Long id) {
+    public boolean deleteProduct(Long id) {
         Product product = getById(id);
+        List<ProductVariant> variants = product.getVariants();
+        if (variants != null && !variants.isEmpty()) {
+            cartItemRepository.deleteByVariantIn(variants);
+        }
+
         // FR-08: Sản phẩm đã xuất hiện trong đơn hàng nên được ẩn/ngừng kinh doanh thay vì xóa cứng
-        product.setActive(false);
-        productRepository.save(product);
+        if (orderItemRepository.existsByProductOrVariantProduct(id)) {
+            product.setActive(false);
+            productRepository.save(product);
+            return false;
+        }
+
+        if (variants != null && !variants.isEmpty()) {
+            inventoryTransactionRepository.deleteByVariantIn(variants);
+        }
+        reviewRepository.deleteByProduct(product);
+        productRepository.delete(product);
+        return true;
+    }
+
+    private void clearExistingPrimaryImages(Product product) {
+        if (product.getImages() == null || product.getImages().isEmpty()) {
+            return;
+        }
+        for (ProductImage existing : product.getImages()) {
+            if (existing.isPrimary()) {
+                existing.setPrimary(false);
+                productImageRepository.save(existing);
+            }
+        }
     }
 
     private void saveProductImages(Product product, List<MultipartFile> files, String directUrl) {
+        boolean primarySetInBatch = false;
+        int order = product.getImages() != null ? product.getImages().size() : 0;
+
         if (directUrl != null && !directUrl.isBlank()) {
-            boolean hasPrimary = !product.getImages().isEmpty();
+            clearExistingPrimaryImages(product);
+            order++;
             ProductImage img = ProductImage.builder()
                     .product(product)
                     .imageUrl(directUrl.trim())
-                    .isPrimary(!hasPrimary)
-                    .displayOrder(product.getImages().size() + 1)
+                    .isPrimary(true)
+                    .displayOrder(order)
                     .build();
-            productImageRepository.save(img);
+            ProductImage savedImg = productImageRepository.save(img);
+            if (product.getImages() != null) {
+                product.getImages().add(savedImg);
+            }
+            primarySetInBatch = true;
         }
 
         if (files == null || files.isEmpty()) return;
+
+        boolean hasValidFile = files.stream().anyMatch(f -> f != null && !f.isEmpty());
+        if (!hasValidFile) return;
 
         Path uploadPath = Paths.get(uploadDir);
         try {
@@ -227,7 +269,10 @@ public class ProductServiceImpl implements ProductService {
             return;
         }
 
-        int order = product.getImages() != null ? product.getImages().size() : 0;
+        if (!primarySetInBatch) {
+            clearExistingPrimaryImages(product);
+        }
+
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) continue;
 
@@ -249,13 +294,18 @@ public class ProductServiceImpl implements ProductService {
                 Files.copy(in, targetFile, StandardCopyOption.REPLACE_EXISTING);
                 order++;
 
+                boolean makePrimary = !primarySetInBatch;
                 ProductImage img = ProductImage.builder()
                         .product(product)
                         .imageUrl("/uploads/" + savedFileName)
-                        .isPrimary(order == 1 && product.getImages().isEmpty())
+                        .isPrimary(makePrimary)
                         .displayOrder(order)
                         .build();
-                productImageRepository.save(img);
+                ProductImage savedImg = productImageRepository.save(img);
+                if (product.getImages() != null) {
+                    product.getImages().add(savedImg);
+                }
+                primarySetInBatch = true;
             } catch (IOException e) {
                 log.error("Error saving uploaded image", e);
             }

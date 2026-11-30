@@ -15,10 +15,14 @@
                     </a>
                 </div>
 
-                <form th:action="${productRequest.productId != null ? '/admin/products/edit/' + productRequest.productId : '/admin/products/create'}" 
+                <form th:action="${productRequest.productId != null} ? @{/admin/products/edit/{id}(id=${productRequest.productId},_csrf=${_csrf.token})} : @{/admin/products/create(_csrf=${_csrf.token})}" 
                       th:object="${productRequest}" method="post" enctype="multipart/form-data">
 
                     <input type="hidden" th:field="*{productId}" th:if="*{productId != null}">
+
+                    <div class="alert alert-danger py-2 small" th:if="${#fields.hasGlobalErrors()}">
+                        <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Lỗi hệ thống</div>
+                    </div>
 
                     <div class="row g-3">
                         <div class="col-md-8">
@@ -44,7 +48,7 @@
 
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Giá bán (VNĐ) <span class="text-danger">*</span></label>
-                            <input type="number" class="form-control" th:field="*{price}" placeholder="4250000" min="0" step="1000" required>
+                            <input type="number" class="form-control" th:field="*{price}" placeholder="4250000" min="1" step="any" required>
                             <div class="text-danger small mt-1" th:if="${#fields.hasErrors('price')}" th:errors="*{price}"></div>
                         </div>
 

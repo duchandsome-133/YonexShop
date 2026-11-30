@@ -114,16 +114,22 @@
                 </div>
             </div>
 
+            <script>
+                function prepareStockAdjust(btn) {
+                    document.getElementById('adjustVariantId').value = btn.dataset.id;
+                    document.getElementById('adjustVariantName').innerText = 'Biến thể: ' + btn.dataset.name;
+                    document.getElementById('currentStockDisplay').innerText = btn.dataset.qty;
+                    const form = document.querySelector('#adjustStockModal form');
+                    if (form) {
+                        const qtyInput = form.querySelector('input[name="changeQuantity"]');
+                        const reasonInput = form.querySelector('input[name="reason"]');
+                        if (qtyInput) qtyInput.value = '';
+                        if (reasonInput) reasonInput.value = '';
+                    }
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('adjustStockModal')).show();
+                }
+            </script>
         </div>
-
-        <script>
-            function prepareStockAdjust(btn) {
-                document.getElementById('adjustVariantId').value = btn.dataset.id;
-                document.getElementById('adjustVariantName').innerText = 'Biến thể: ' + btn.dataset.name;
-                document.getElementById('currentStockDisplay').innerText = btn.dataset.qty;
-                new bootstrap.Modal(document.getElementById('adjustStockModal')).show();
-            }
-        </script>
     </div>
 </body>
 </html>

@@ -12,6 +12,6 @@ public interface CategoryService {
     Category getBySlug(String slug);
     Category create(CategoryRequest request);
     Category update(Long id, CategoryRequest request);
-    void delete(Long id);
+    boolean delete(Long id);
     void toggleActive(Long id);
 }

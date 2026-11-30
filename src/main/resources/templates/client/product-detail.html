@@ -177,17 +177,16 @@
                 </div>
             </div>
 
+            <script>
+                function changeQty(delta) {
+                    const input = document.getElementById('buyQuantity');
+                    let val = parseInt(input.value) || 1;
+                    val += delta;
+                    if (val < 1) val = 1;
+                    input.value = val;
+                }
+            </script>
         </div>
-
-        <script>
-            function changeQty(delta) {
-                const input = document.getElementById('buyQuantity');
-                let val = parseInt(input.value) || 1;
-                val += delta;
-                if (val < 1) val = 1;
-                input.value = val;
-            }
-        </script>
     </div>
 </body>
 </html>

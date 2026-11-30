@@ -22,4 +22,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
 
     @Query("SELECT COALESCE(SUM(oi.quantity), 0) FROM OrderItem oi JOIN oi.order o WHERE o.orderStatus = :status")
     long countTotalSoldItemsByStatus(@Param("status") OrderStatus status);
+
+    @Query("SELECT CASE WHEN COUNT(oi) > 0 THEN true ELSE false END FROM OrderItem oi WHERE oi.product.productId = :productId OR oi.variant.product.productId = :productId")
+    boolean existsByProductOrVariantProduct(@Param("productId") Long productId);
 }

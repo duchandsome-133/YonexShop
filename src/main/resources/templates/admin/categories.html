@@ -107,28 +107,30 @@
                 </div>
             </div>
 
+            <script th:inline="javascript">
+                const createCategoryUrl = /*[[@{/admin/categories/create}]]*/ '/admin/categories/create';
+                const updateCategoryBaseUrl = /*[[@{/admin/categories/update/}]]*/ '/admin/categories/update/';
+
+                function prepareCreateCategory() {
+                    document.getElementById('categoryModalTitle').innerText = 'Thêm Danh Mục Mới';
+                    document.getElementById('categoryForm').action = createCategoryUrl;
+                    document.getElementById('catName').value = '';
+                    document.getElementById('catSlug').value = '';
+                    document.getElementById('catDesc').value = '';
+                    document.getElementById('catActive').checked = true;
+                }
+
+                function prepareEditCategory(btn) {
+                    document.getElementById('categoryModalTitle').innerText = 'Chỉnh Sửa Danh Mục';
+                    document.getElementById('categoryForm').action = updateCategoryBaseUrl + btn.dataset.id;
+                    document.getElementById('catName').value = btn.dataset.name || '';
+                    document.getElementById('catSlug').value = btn.dataset.slug || '';
+                    document.getElementById('catDesc').value = btn.dataset.desc || '';
+                    document.getElementById('catActive').checked = btn.dataset.active === 'true';
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('categoryModal')).show();
+                }
+            </script>
         </div>
-
-        <script>
-            function prepareCreateCategory() {
-                document.getElementById('categoryModalTitle').innerText = 'Thêm Danh Mục Mới';
-                document.getElementById('categoryForm').action = '/admin/categories/create';
-                document.getElementById('catName').value = '';
-                document.getElementById('catSlug').value = '';
-                document.getElementById('catDesc').value = '';
-                document.getElementById('catActive').checked = true;
-            }
-
-            function prepareEditCategory(btn) {
-                document.getElementById('categoryModalTitle').innerText = 'Chỉnh Sửa Danh Mục';
-                document.getElementById('categoryForm').action = '/admin/categories/update/' + btn.dataset.id;
-                document.getElementById('catName').value = btn.dataset.name;
-                document.getElementById('catSlug').value = btn.dataset.slug;
-                document.getElementById('catDesc').value = btn.dataset.desc;
-                document.getElementById('catActive').checked = btn.dataset.active === 'true';
-                new bootstrap.Modal(document.getElementById('categoryModal')).show();
-            }
-        </script>
     </div>
 </body>
 </html>

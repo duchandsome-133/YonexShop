@@ -76,8 +76,12 @@ public class AdminCategoryController {
     @PostMapping("/delete/{id}")
     public String deleteCategory(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
         try {
-            categoryService.delete(id);
-            redirectAttributes.addFlashAttribute("successMessage", "Đã xóa / ẩn danh mục.");
+            boolean hardDeleted = categoryService.delete(id);
+            if (hardDeleted) {
+                redirectAttributes.addFlashAttribute("successMessage", "Đã xóa danh mục thành công!");
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage", "Danh mục đang có sản phẩm nên đã được chuyển sang trạng thái 'Đang ẩn'.");
+            }
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }

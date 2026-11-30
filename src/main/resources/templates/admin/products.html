@@ -89,8 +89,8 @@
                                             </button>
                                         </form>
                                         <form th:action="@{'/admin/products/delete/' + ${p.productId}}" method="post" class="d-inline"
-                                              onsubmit="return confirm('Bạn có chắc chắn muốn ngừng kinh doanh sản phẩm này?')">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Ngừng kinh doanh">
+                                              onsubmit="return confirm('Bạn có chắc chắn muốn xóa sản phẩm này? (Nếu sản phẩm đã phát sinh đơn hàng, hệ thống sẽ chuyển sang trạng thái Đang ẩn)')">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa sản phẩm">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         </form>

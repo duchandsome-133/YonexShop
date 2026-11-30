@@ -54,6 +54,11 @@ public class AdminInventoryController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             RedirectAttributes redirectAttributes
     ) {
+        if (changeQuantity == 0) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Số lượng điều chỉnh phải khác 0!");
+            return "redirect:/admin/inventory";
+        }
+
         ProductVariant variant = productVariantRepository.findById(variantId)
                 .orElseThrow(() -> new BadRequestException("Biến thể không tồn tại"));
 
@@ -71,6 +76,7 @@ public class AdminInventoryController {
         }
 
         inventory.setQuantity(newQuantity);
+        inventory.setUpdatedAt(LocalDateTime.now());
         inventoryRepository.save(inventory);
 
         InventoryTransaction tx = InventoryTransaction.builder()

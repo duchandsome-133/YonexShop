@@ -61,16 +61,21 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional
     public Category create(CategoryRequest request) {
+        String cleanName = request.getName().trim();
+        if (categoryRepository.existsByNameIgnoreCase(cleanName)) {
+            throw new BadRequestException("Tên danh mục đã tồn tại: " + cleanName);
+        }
+
         String slug = (request.getSlug() != null && !request.getSlug().isBlank())
                 ? toSlug(request.getSlug())
-                : toSlug(request.getName());
+                : toSlug(cleanName);
 
         if (categoryRepository.existsBySlug(slug)) {
             slug = slug + "-" + System.currentTimeMillis();
         }
 
         Category category = Category.builder()
-                .name(request.getName().trim())
+                .name(cleanName)
                 .slug(slug)
                 .description(request.getDescription() != null ? request.getDescription().trim() : "")
                 .isActive(request.isActive())
@@ -84,15 +89,20 @@ public class CategoryServiceImpl implements CategoryService {
     public Category update(Long id, CategoryRequest request) {
         Category category = getById(id);
 
+        String cleanName = request.getName().trim();
+        if (categoryRepository.existsByNameIgnoreCaseAndCategoryIdNot(cleanName, id)) {
+            throw new BadRequestException("Tên danh mục đã tồn tại: " + cleanName);
+        }
+
         String slug = (request.getSlug() != null && !request.getSlug().isBlank())
                 ? toSlug(request.getSlug())
-                : toSlug(request.getName());
+                : toSlug(cleanName);
 
         if (!slug.equals(category.getSlug()) && categoryRepository.existsBySlug(slug)) {
             slug = slug + "-" + System.currentTimeMillis();
         }
 
-        category.setName(request.getName().trim());
+        category.setName(cleanName);
         category.setSlug(slug);
         category.setDescription(request.getDescription() != null ? request.getDescription().trim() : "");
         category.setActive(request.isActive());
@@ -102,14 +112,16 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional
-    public void delete(Long id) {
+    public boolean delete(Long id) {
         Category category = getById(id);
         // FR-07: Không xóa cứng danh mục đang được sản phẩm tham chiếu
         if (category.getProducts() != null && !category.getProducts().isEmpty()) {
             category.setActive(false);
             categoryRepository.save(category);
+            return false;
         } else {
             categoryRepository.delete(category);
+            return true;
         }
     }
 

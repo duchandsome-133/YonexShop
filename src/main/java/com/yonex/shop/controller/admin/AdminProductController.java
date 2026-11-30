@@ -91,19 +91,23 @@ public class AdminProductController {
     public String editProductForm(@PathVariable("id") Long id, Model model) {
         Product product = productService.getById(id);
 
+        java.math.BigDecimal displayPrice = product.getPrice() != null
+                ? new java.math.BigDecimal(product.getPrice().stripTrailingZeros().toPlainString())
+                : null;
+
         ProductRequest request = ProductRequest.builder()
                 .productId(product.getProductId())
                 .categoryId(product.getCategory().getCategoryId())
                 .sku(product.getSku())
                 .name(product.getName())
                 .description(product.getDescription())
-                .price(product.getPrice())
+                .price(displayPrice)
                 .active(product.isActive())
                 .build();
 
         model.addAttribute("product", product);
         model.addAttribute("productRequest", request);
-        model.addAttribute("categories", categoryService.getAllActive());
+        model.addAttribute("categories", categoryService.getAll());
         return "admin/product-form";
     }
 
@@ -119,7 +123,7 @@ public class AdminProductController {
         if (bindingResult.hasErrors()) {
             Product product = productService.getById(id);
             model.addAttribute("product", product);
-            model.addAttribute("categories", categoryService.getAllActive());
+            model.addAttribute("categories", categoryService.getAll());
             return "admin/product-form";
         }
 
@@ -131,7 +135,13 @@ public class AdminProductController {
             bindingResult.rejectValue("sku", "error.productRequest", ex.getMessage());
             Product product = productService.getById(id);
             model.addAttribute("product", product);
-            model.addAttribute("categories", categoryService.getAllActive());
+            model.addAttribute("categories", categoryService.getAll());
+            return "admin/product-form";
+        } catch (Exception ex) {
+            bindingResult.reject("globalError", ex.getMessage());
+            Product product = productService.getById(id);
+            model.addAttribute("product", product);
+            model.addAttribute("categories", categoryService.getAll());
             return "admin/product-form";
         }
     }
@@ -145,8 +155,16 @@ public class AdminProductController {
 
     @PostMapping("/delete/{id}")
     public String deleteProduct(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
-        productService.deleteProduct(id);
-        redirectAttributes.addFlashAttribute("successMessage", "Đã ngừng kinh doanh sản phẩm.");
+        try {
+            boolean hardDeleted = productService.deleteProduct(id);
+            if (hardDeleted) {
+                redirectAttributes.addFlashAttribute("successMessage", "Đã xóa sản phẩm thành công!");
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage", "Sản phẩm đã phát sinh trong đơn hàng nên đã được chuyển sang trạng thái 'Đang ẩn' (ngừng kinh doanh).");
+            }
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể xóa sản phẩm: " + ex.getMessage());
+        }
         return "redirect:/admin/products";
     }
 }
